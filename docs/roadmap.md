@@ -345,8 +345,8 @@ After v0.10.0, before requests. Each package measures before and after: the line
   - the guide and what is on now, channel search and filters, favourites, tuning from Home or the guide, channel up and down with the remote, pause and back to live
   - the three kinds of channel Silo has (scheduled library channels, network tuners, playlists) are one guide to the app; setting channels up stays in the web admin
   - a live session is not a playback session: it has its own start (`tune`), its own heartbeat and its own end, so it gets a session of its own beside protocol v3 instead of a branch inside it
-  - first step, a package of its own: the pinned specification holds no `/tv/` route yet, so it is fetched again and the client regenerated
-  - open: the picture in a corner while the guide is browsed (the video plane on webOS), and what LG's content test asks of an app that can show channels from a playlist; both are settled before the store submission
+  - the pinned specification and generated client include the viewer TV routes; the guide, player and corner view follow separately
+  - Back can keep the same player in the guide's corner. Browser tests cover retaining the picture and focus; the split build's webOS video plane and LG's playlist-channel content requirements still need verification.
 - ⬜ Launch parameters and deep links (e.g. straight to a title); presence in the LG home launcher (open for others: #52, without the launcher row)
 
 ## Phase 6 – Samsung Tizen port (after the LG release)

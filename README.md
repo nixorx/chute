@@ -33,6 +33,7 @@ It works with any Silo server (API v2): you enter the server's address on the TV
 | **Sign-in from the couch** | a code or QR code you confirm on your phone, or a password with the on-screen keyboard; several servers, each with its own sign-in |
 | **Profiles** | a picker with avatars, PIN-protected and kids profiles, creating a profile, and how the app picks the profile at launch |
 | **Home** | the rows your server's home page is built from (Continue Watching, Next Up, Recently Added and the rest), with a hero |
+| **Live TV** | browse the programme guide or see what's on now, search and filter channels, save favourites and tune in from Home. Press Back to keep watching in the corner of the guide. Live appears when your Silo server gives your profile access. |
 | **Movies and Series** | recommended rows, collections, and a browse grid with sort, filters (genre, decade, content rating, watch state) and a letter rail |
 | **Detail pages** | laid out like Silo's web app: title art, ratings, quality badges, season and episode pages of their own, cast and crew, similar titles, box sets, and person pages with filmography; mark watched, favourite, rate and add to the watchlist; pick the version, audio and subtitles before playing |
 | **Search** | results while you type: box sets, people, movies, series and episodes; the keyboard has ä, ö, ü and ß |

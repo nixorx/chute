@@ -1,4 +1,5 @@
 {
+  "live.player.guide": "Dock in guide",
   "live.player.channels": "Channels",
   "live.player.previous": "Previous channel",
   "live.player.next": "Next channel",
@@ -32,6 +33,8 @@
   "live.guide.earlier": "Earlier",
   "live.guide.current": "Now",
   "live.guide.later": "Later",
+  "live.guide.expand": "Watch {channel} in full screen",
+  "live.guide.stop": "Stop watching",
   "live.guide.loading": "Loading channels …",
   "live.guide.failed": "Couldn’t load the guide.",
   "live.guide.empty": "No channels found.",

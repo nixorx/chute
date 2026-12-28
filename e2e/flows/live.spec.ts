@@ -33,7 +33,9 @@ for (const access of ['missing', 'denied'] as const) {
 
 for (const width of [1920, 1280]) {
   test(
-    'Live TV guide tunes a scheduled library file and Back stops it at ' + width + ' px',
+    'Live TV guide tunes a scheduled library file and Back docks it at the same program at ' +
+      width +
+      ' px',
     async ({ page }) => {
       await page.setViewportSize({ width, height: (width * 9) / 16 });
       const { calls, seen } = await open(page);
@@ -61,9 +63,21 @@ for (const width of [1920, 1280]) {
       expect(JSON.parse(start!.body).start_position).toBeGreaterThanOrEqual(600);
       expect(calls().filter((call) => call === 'POST channels/1/tune')).toHaveLength(1);
       await page.keyboard.press('Escape');
-      await expect(page.getByTestId('live-player')).toHaveCount(0);
+      await expect(page.getByTestId('live-player')).toHaveAttribute('data-docked', 'true');
       await expect(program).toBeFocused();
-      for (let n = 2; n <= 7; n++) {
+      const dock = await page.getByTestId('live-player').boundingBox();
+      const stop = await key(page, 'live-guide-stop').boundingBox();
+      expect(stop!.x + stop!.width).toBeLessThanOrEqual(dock!.x);
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.live-guide-on-now').first()).toContainText('The Last Crossing');
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+      await expect(key(page, 'live-guide-stop')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('live-player')).toHaveCount(0);
+      await expect(key(page, 'live-now')).toBeFocused();
+      for (let n = 1; n <= 7; n++) {
         await page.keyboard.press('ArrowDown');
         await expect(key(page, 'live:' + n + ':0')).toBeFocused();
         await expect(key(page, 'live:' + n + ':0')).toBeInViewport({ ratio: 0.99 });
@@ -99,7 +113,7 @@ test('Live TV from a Home row opens a live session, plays its HLS URL and stops 
   });
   expect(calls()).toContain('POST channels/2/session');
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('live-player')).toHaveCount(0);
+  await expect(page.getByTestId('live-player')).toHaveAttribute('data-docked', 'true');
   await expect(key(page, 'live-now')).toHaveAttribute('aria-pressed', 'true');
   await expect(key(page, 'shell-tab-live')).toBeFocused();
   await page.keyboard.press('ArrowLeft');

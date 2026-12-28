@@ -133,6 +133,7 @@ function setup(slot = tune(), options: PlaybackServerOptions = {}, reportStalls 
 
   function Host() {
     const [selection, select] = useState<S['TVChannel'] | null>({ ...channel(), mode: slot.mode });
+    const [docked, dock] = useState(false);
     return (
       selection && (
         <LivePlayer
@@ -147,6 +148,9 @@ function setup(slot = tune(), options: PlaybackServerOptions = {}, reportStalls 
             home_rows: false,
             revision: '1',
           }}
+          docked={docked}
+          onDock={() => dock(true)}
+          onExpand={() => dock(false)}
           onClose={() => select(null)}
           onChannel={select}
         />
@@ -193,7 +197,7 @@ async function advance(ms: number) {
 }
 
 describe('Live TV', () => {
-  it('tunes with the installation and bitrate, keeps account credentials off the master', async () => {
+  it('tunes with the installation and bitrate, keeps account credentials off the master and docks without stopping', async () => {
     const { starts, stops, render } = setup();
     render();
     const video = await picture();
@@ -214,6 +218,16 @@ describe('Live TV', () => {
     });
     expect(starts[0]).not.toHaveProperty('replace_session_id');
     expect(document.body).not.toHaveTextContent(playlist);
+    await pressKey(KEY.back);
+    expect(screen.getByTestId('live-player')).toHaveAttribute('data-docked', 'true');
+    fireEvent.mouseMove(video);
+    expect(screen.getByTestId('live-player')).toHaveAttribute('data-pointed', 'true');
+    await pressKey(KEY.right);
+    expect(screen.getByTestId('live-player')).toHaveAttribute('data-pointed', 'false');
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(video).toBeInTheDocument();
+    expect(stops).toEqual([]);
+    fireEvent.click(video);
     await pressKey(19);
     expect(fakeVideo(video).pause).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Go to live' }));
@@ -427,6 +441,7 @@ describe('Live TV', () => {
     expect(pages[2]?.get('cursor')).toBe('before');
     expect(pages[2]?.has('around')).toBe(false);
     await pressKey(KEY.back);
+    expect(screen.getByTestId('live-player')).toHaveAttribute('data-docked', 'false');
     await pressKey(33);
     await waitFor(() => expect(starts).toHaveLength(2));
     expect(starts[1]?.replace_session_id).toBe('session-one');

@@ -111,6 +111,7 @@ function setup(options: Partial<ComponentProps<typeof LiveGuide>> = {}) {
   const requests: URLSearchParams[] = [];
   const start = halfHour(Date.now());
   const onTune = vi.fn();
+  const onStop = vi.fn();
   const session = new Session(memoryStorage());
   session.set({
     accessToken: 'a',
@@ -133,8 +134,9 @@ function setup(options: Partial<ComponentProps<typeof LiveGuide>> = {}) {
       return HttpResponse.json(onNow(start));
     }),
   );
-  const render = () => renderWithSilo(<BackHost onTune={onTune} {...options} />, { session });
-  return { start, requests, onTune, render };
+  const render = () =>
+    renderWithSilo(<BackHost onTune={onTune} onStop={onStop} {...options} />, { session });
+  return { start, requests, onTune, onStop, render };
 }
 
 describe('Live TV guide', () => {
@@ -182,8 +184,8 @@ describe('Live TV guide', () => {
     await pressKey(KEY.enter);
     await waitFor(() => expect(requests[3]?.get('start')).toBe(iso(start - SPAN)));
   });
-  it('shows the current and next program, signed art, progress', async () => {
-    const { render, onTune } = setup();
+  it('shows the current and next program, signed art, progress, and the dock controls', async () => {
+    const { render, onTune, onStop } = setup({ playing: channel('4') });
     const { container } = render();
     await screen.findByText('Channel 1');
     await pressKey(KEY.right);
@@ -199,6 +201,13 @@ describe('Live TV guide', () => {
     await pressKey(KEY.down);
     await pressKey(KEY.enter);
     expect(onTune).toHaveBeenCalledWith(expect.objectContaining({ id: '5' }));
+    await focus('live-expand');
+    await pressKey(KEY.enter);
+    expect(onTune).toHaveBeenCalledWith(channel('4'));
+    await pressKey(KEY.right);
+    await pressKey(KEY.enter);
+    expect(onStop).toHaveBeenCalledOnce();
+    await focused('live-now');
   });
   it('starts On Now in the row opened from Home', async () => {
     const { render, requests } = setup({ initialFilter: { source: 'group', group: 'Late night' } });

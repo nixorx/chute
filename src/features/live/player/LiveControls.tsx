@@ -6,6 +6,7 @@ import {
   ChevronUp,
   FastForward,
   List,
+  Minimize2,
   Pause,
   Play,
   Rewind,
@@ -93,6 +94,7 @@ export function LiveControls({
   });
 
   const buttons = [
+    { id: 'guide', name: t('live.player.guide'), icon: Minimize2, action: view.onDock },
     {
       id: 'channels',
       name: t('live.player.channels'),
@@ -160,7 +162,7 @@ export function LiveControls({
     ...(failed ? [{ id: 'retry', name: t('common.retry'), action: view.retry }] : []),
     { id: 'stop', name: t('live.player.stop'), icon: Square, action: view.onClose },
   ];
-  const initial = actions ? 'toggle' : failed ? 'retry' : 'stop';
+  const initial = actions ? 'toggle' : failed ? 'retry' : 'guide';
   const [firstFocus] = useState(initial);
   const [focused, setFocused] = useState(firstFocus);
   useEffect(() => {

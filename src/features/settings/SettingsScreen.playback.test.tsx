@@ -7,7 +7,13 @@ import { BASE_URL, account } from '../../test/apiFixtures';
 import { KEY, pressKey } from '../../test/keys';
 import { memoryStorage, renderWithSilo } from '../../test/renderFlow';
 import { selectSection } from '../../test/selectSection';
-import { serveSettingWrites, serveSettings } from '../../test/settingsFixtures';
+import {
+  serveLayeredSettings,
+  serveLearnedLimit,
+  serveSettingWrites,
+  serveSettings,
+} from '../../test/settingsFixtures';
+import { tvCapabilities } from '../../test/liveShellFixtures';
 import { PROFILE_SETTINGS } from './profileSettings';
 import { SettingsScreen } from './SettingsScreen';
 import { launchProps } from '../../test/launchFixtures';
@@ -89,6 +95,71 @@ async function introducedAt(
     defs.forEach((def, index) => (def.introducedIn = before[index]!));
   }
 }
+
+describe('Live channel buffer', () => {
+  const key = 'tv.live_buffer_seconds';
+  const id = 'settings-live-buffer';
+
+  async function openBuffer(seconds: number | undefined, manifestRevision = 39, profile?: number) {
+    const { writes } = serveLayeredSettings(server, {
+      profile: profile === undefined ? {} : { [key]: profile },
+      serve: { manifestRevision },
+    });
+    serveLearnedLimit(server);
+    server.use(
+      http.get(`${BASE_URL}/api/v2/tv/capabilities`, () =>
+        HttpResponse.json(tvCapabilities({ live_buffer_default_seconds: seconds })),
+      ),
+    );
+    const { queryClient } = renderWithSilo(<SettingsScreen onBack={vi.fn()} {...launchProps()} />, {
+      session: signedIn(),
+    });
+    await selectSection(await screen.findByRole('button', { name: 'Playback' }));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    return writes;
+  }
+
+  it('offers the server default and the three overrides, saves to this TV and resets', async () => {
+    const writes = await openBuffer(5);
+    await waitFor(() => expect(marked(id)).toEqual(['Use default (5 s)']));
+    expect(
+      row(id)
+        .getAllByRole('radio')
+        .map((r) => r.textContent),
+    ).toEqual(['Use default (5 s)', 'Automatic', '5 s', '10 s']);
+    fireEvent.mouseMove(row(id).getByRole('radio', { name: '5 s' }));
+    await waitFor(() => expect(row(id).getByRole('radio', { name: '5 s' })).toHaveFocus());
+    await pressKey(KEY.right);
+    await pressKey(KEY.enter);
+    await waitFor(() => expect(marked(id)).toEqual(['10 s']));
+    expect(writes.puts).toEqual([{ key, scope: 'profile_device', value: 10 }]);
+    await waitFor(() => expect(screen.getByTestId(id)).toHaveAttribute('aria-busy', 'false'));
+    fireEvent.click(row(id).getByRole('radio', { name: 'Use default' }));
+    await waitFor(() => expect(marked(id)).toEqual(['Use default (5 s)']));
+    expect(writes.deletes).toEqual([{ key, scope: 'profile_device' }]);
+  });
+
+  it('keeps the inherited profile value on a failed override and recognizes a zero server default', async () => {
+    const writes = await openBuffer(0, 39, 10);
+    await waitFor(() => expect(marked(id)).toEqual(['Use default (10 s)']));
+    writes.putStatus = 500;
+    fireEvent.click(row(id).getByRole('radio', { name: 'Automatic' }));
+    await screen.findByRole('alert');
+    expect(writes.puts).toEqual([{ key, scope: 'profile_device', value: 0 }]);
+    expect(marked(id)).toEqual(['Use default (10 s)']);
+  });
+
+  it.each([
+    [undefined, 39],
+    [5, 38],
+  ] as const)(
+    'stays hidden when either the capability (%s) or manifest (%i) is missing',
+    async (seconds, revision) => {
+      await openBuffer(seconds, revision);
+      expect(screen.queryByTestId(id)).toBeNull();
+    },
+  );
+});
 
 interface PillCase {
   name: string;

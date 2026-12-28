@@ -436,10 +436,10 @@ test('the play disc is a round target of at least 75 px in the middle of the pic
 });
 
 /** Home with everything in the top bar as wide as it gets: German tabs, a long server name, `12:55 PM`. */
-async function widestTopBar(page: Page) {
+async function widestTopBar(page: Page, live = false) {
   await page.clock.install({ time: new Date(2026, 11, 23, 12, 55, 10) });
   // An option that turns the settings contract on; the 12-hour format is laid over its answer.
-  const { origin } = await startFakeSilo({ titleArt: true });
+  const { origin } = await startFakeSilo({ titleArt: true, live: live ? 'allowed' : undefined });
   await page.route('**/api/v2/settings/values/effective*', async (route) => {
     const response = await route.fetch();
     const answer = (await response.json()) as { items: { key: string; value: unknown }[] };
@@ -488,15 +488,18 @@ const barItems = (page: Page) =>
       }),
     );
 
-for (const size of [
-  { width: 1920, height: 1080 },
-  { width: 1280, height: 720 },
+for (const { live, ...size } of [
+  { width: 1920, height: 1080, live: false },
+  { width: 1280, height: 720, live: false },
+  { width: 1920, height: 1080, live: true },
+  { width: 1280, height: 720, live: true },
 ]) {
-  test(`the top bar holds its widest labels side by side, the server's name giving way to them, at ${size.width} px`, async ({
+  test(`the top bar holds its widest labels side by side, the server's name giving way to them, at ${size.width} px${live ? ' with Live' : ''}`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
-    await widestTopBar(page);
+    await widestTopBar(page, live);
+    if (live) await expect(page.getByRole('button', { name: 'Live', exact: true })).toBeVisible();
     // Where there is no room for it the name is not drawn at all, and the server keeps its mark.
     const named = size.width === 1920;
     const items = (await barItems(page)).filter((item) => item.width > 0);
@@ -507,6 +510,7 @@ for (const size of [
       'shell-tab-home',
       'shell-tab-movies',
       'shell-tab-series',
+      ...(live ? ['shell-tab-live'] : []),
       'shell-tab-forYou',
       'shell-tab-calendar',
       'shell-tab-yourStuff',

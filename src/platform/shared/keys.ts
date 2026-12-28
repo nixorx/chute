@@ -11,6 +11,8 @@ export type RemoteKey =
   | 'stop'
   | 'rewind'
   | 'fastForward'
+  | 'channelUp'
+  | 'channelDown'
   | 'red'
   | 'green'
   | 'yellow'
@@ -32,6 +34,8 @@ const KEY_CODES: Readonly<Record<number, RemoteKey>> = {
   413: 'stop',
   412: 'rewind',
   417: 'fastForward',
+  33: 'channelUp',
+  34: 'channelDown',
   403: 'red',
   404: 'green',
   405: 'yellow',
@@ -39,5 +43,7 @@ const KEY_CODES: Readonly<Record<number, RemoteKey>> = {
 };
 
 export function mapKey(e: KeyboardEvent): RemoteKey | null {
+  if (e.key === 'ChannelUp') return 'channelUp';
+  if (e.key === 'ChannelDown') return 'channelDown';
   return KEY_CODES[e.keyCode] ?? null;
 }

@@ -1,0 +1,246 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { HttpResponse, http } from 'msw';
+import { setupServer } from 'msw/node';
+import { useEffect, type ComponentProps } from 'react';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Session } from '../../api/session';
+import type { LiveGuide } from '../../features/live/guide/LiveGuide';
+import type { LivePlayer } from '../../features/live/player/LivePlayer';
+import { BASE_URL, account } from '../../test/apiFixtures';
+import { branding, profile, profileCollection } from '../../test/flowFixtures';
+import { homeSection, serveHome, serveRecipes } from '../../test/homeFixtures';
+import { KEY, pressKey } from '../../test/keys';
+import { onNow, tvCapabilities, tvRow } from '../../test/liveShellFixtures';
+import { memoryStorage, renderWithSilo } from '../../test/renderFlow';
+import { serveSettings } from '../../test/settingsFixtures';
+import { Focusable, setFocus, useBackHandler, useReturnFocus } from '../nav';
+import { ShellScreen } from './ShellScreen';
+import { ShellMemory } from './tabs';
+
+// Exercise the shell's actual focus and screen ownership with small stand-ins for both screens.
+vi.mock('../../features/live/guide/LiveGuide', () => ({
+  LiveGuide({ onTune, initialFilter }: ComponentProps<typeof LiveGuide>) {
+    return (
+      <>
+        <Focusable focusKey="guide-tune" onClick={() => onTune(onNow().items[0]!.channel)}>
+          Tune {initialFilter?.group}
+        </Focusable>
+      </>
+    );
+  },
+}));
+vi.mock('../../features/live/player/LivePlayer', () => ({
+  LivePlayer({ channel, onClose, onChannel }: ComponentProps<typeof LivePlayer>) {
+    return (
+      <FullScreen
+        name={channel.name}
+        close={onClose}
+        change={() => onChannel(onNow().items[1]!.channel)}
+      />
+    );
+  },
+}));
+
+function FullScreen({
+  name,
+  close,
+  change,
+}: {
+  name: string;
+  close: () => void;
+  change: () => void;
+}) {
+  useReturnFocus('shell-tab-live');
+  useBackHandler(close);
+  useEffect(() => {
+    void setFocus('live-player-test');
+  }, []);
+  return (
+    <Focusable focusKey="live-player-test" onClick={change}>
+      Watching {name}
+    </Focusable>
+  );
+}
+
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+const api = `${BASE_URL}/api/v2/tv`;
+
+function open(
+  document: ReturnType<typeof tvCapabilities> | null,
+  rows: ReturnType<typeof tvRow>[] = [],
+) {
+  const session = new Session(memoryStorage());
+  session.set({
+    accessToken: 'a',
+    refreshToken: 'r',
+    expiresAt: Date.now() + 3600_000,
+    user: account,
+    profileId: 'p1',
+  });
+  serveSettings(server);
+  serveRecipes(server, []);
+  serveHome(server, { sections: [homeSection('first', 1), homeSection('last', 1)] });
+  const caps: Request[] = [];
+  const params: URLSearchParams[] = [];
+  const home = vi.fn(() => HttpResponse.json({ items: rows }));
+  server.use(
+    http.get(`${BASE_URL}/api/v2/theme/branding`, () => HttpResponse.json(branding())),
+    http.get(`${BASE_URL}/api/v2/profiles`, () =>
+      HttpResponse.json(profileCollection([profile({ id: 'p1' })])),
+    ),
+    http.get(`${api}/capabilities`, ({ request }) => {
+      caps.push(request);
+      return document ? HttpResponse.json(document) : new HttpResponse(null, { status: 404 });
+    }),
+    http.get(`${api}/home-rows`, home),
+    http.get(`${api}/on-now`, ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      params.push(query);
+      return HttpResponse.json(query.get('group') === 'Empty' ? onNow({ items: [] }) : onNow());
+    }),
+  );
+  const memory = new ShellMemory();
+  const onPlay = vi.fn();
+  const view = renderWithSilo(
+    <ShellScreen
+      memory={memory}
+      launchMode="every"
+      onLaunchMode={vi.fn()}
+      onPlay={onPlay}
+      onOpenDetail={vi.fn()}
+      onExploreSection={vi.fn()}
+      onWatchTonight={vi.fn()}
+      onOpenCollection={vi.fn()}
+      onOpenPerson={vi.fn()}
+      onOpenBoxSet={vi.fn()}
+      onSwitchProfile={vi.fn()}
+      onSwitchServer={vi.fn()}
+      onOpenSettings={vi.fn()}
+    />,
+    { session },
+  );
+  return { memory, onPlay, caps, params, home, ...view };
+}
+
+const button = (name: string) => screen.getByRole('button', { name });
+
+describe('Live TV in the shell', () => {
+  it.each([
+    null,
+    tvCapabilities({ allowed: false, home_rows: true }),
+    tvCapabilities({ state: 'disabled', home_rows: true }),
+  ])('keeps a missing or disabled TV feature silent (%j)', async (document) => {
+    const { queryClient, home, caps } = open(document);
+    await screen.findByTestId('row-first');
+    await waitFor(() => expect(queryClient.isFetching({ queryKey: ['tv'] })).toBe(0));
+    expect(caps).toHaveLength(1);
+    expect(caps[0]!.headers.get('X-Profile-Id')).toBe('p1');
+    expect(screen.queryByRole('button', { name: 'Live' })).toBeNull();
+    expect(home).not.toHaveBeenCalled();
+  });
+
+  it('tunes from the guide and stops with Back', async () => {
+    const { memory, home } = open(tvCapabilities());
+    await screen.findByRole('button', { name: 'Live' });
+    await waitFor(() => expect(button('Home')).toHaveFocus());
+    for (let i = 0; i < 3; i++) await pressKey(KEY.right);
+    expect(button('Live')).toHaveFocus();
+    expect(screen.queryByTestId('tab-live')).toBeNull();
+    await pressKey(KEY.enter);
+    await pressKey(KEY.down);
+    const opener = button('Tune');
+    expect(opener).toHaveFocus();
+    await pressKey(KEY.enter);
+    await waitFor(() => expect(button('Watching Local')).toHaveFocus());
+    expect(memory.focusOf('live')).toBe('guide-tune');
+    await pressKey(KEY.enter);
+    expect(button('Watching Music')).toHaveFocus();
+    await pressKey(KEY.back);
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(screen.queryByText('Watching Music')).toBeNull();
+    await pressKey(KEY.back);
+    expect(button('Live')).toHaveFocus();
+    await pressKey(KEY.back);
+    expect(button('Home')).toHaveFocus();
+    fireEvent.click(button('Live'));
+    expect(home).not.toHaveBeenCalled();
+  });
+
+  it('leaves Live when access is revoked during playback', async () => {
+    const caps = tvCapabilities();
+    const { queryClient } = open(caps);
+    fireEvent.click(await screen.findByRole('button', { name: 'Live' }));
+    fireEvent.click(button('Tune'));
+    await waitFor(() => expect(button('Watching Local')).toHaveFocus());
+    caps.allowed = false;
+    await act(() => queryClient.invalidateQueries({ queryKey: ['tv', 'capabilities'] }));
+    await waitFor(() => expect(button('Home')).toHaveFocus());
+    expect(screen.queryByTestId('tab-live')).toBeNull();
+    expect(screen.queryByText('Watching Local')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Live' })).toBeNull();
+  });
+
+  it('positions visible On Now rows in order, filters each source, and excludes empty groups', async () => {
+    const { params } = open(tvCapabilities({ home_rows: true }), [
+      tvRow('Top', { title: '' }),
+      tvRow('Missing', { after: 'gone', source: 'group', group: 'News' }),
+      tvRow('A', { after: 'first', source: 'collection', collection_id: 'c1', item_limit: 1 }),
+      tvRow('B', { after: 'first' }),
+      tvRow('Empty', { source: 'group', group: 'Empty' }),
+      tvRow('Hidden', { hidden: true }),
+      tvRow('Unavailable', { available: false }),
+    ]);
+    await waitFor(() =>
+      expect(screen.getAllByTestId('row-title').map((el) => el.textContent)).toEqual([
+        'On Now',
+        'Missing',
+        'Row first',
+        'A',
+        'B',
+        'Row last',
+      ]),
+    );
+    expect(params).toHaveLength(5);
+    expect(params.filter((q) => q.get('favorites_only') === 'true')).toHaveLength(2);
+    expect(params.find((q) => q.get('group') === 'News')?.get('limit')).toBe('2');
+    expect(params.find((q) => q.get('collection_id') === 'c1')?.get('limit')).toBe('1');
+    expect(
+      within(screen.getByTestId('row-tv:A')).queryByRole('button', { name: /Music/ }),
+    ).toBeNull();
+  });
+
+  it('follows a Home channel in the hero and opens it in Live without starting a library video', async () => {
+    const { onPlay } = open(tvCapabilities({ home_rows: true }), [
+      tvRow('Stations', { source: 'group', group: 'News' }),
+    ]);
+    const channel = await screen.findByRole('button', { name: /7 · Local · Morning Report/ });
+    await pressKey(KEY.down);
+    expect(channel).toHaveFocus();
+    expect(channel.querySelector('.card-progress-fill')).toHaveStyle({ width: '25%' });
+    expect(screen.getByTestId('live-hero')).toHaveTextContent('Next · Weather');
+    await pressKey(KEY.right);
+    expect(button('8 · Music · No listings')).toHaveFocus();
+    expect(screen.getByTestId('live-hero')).toHaveTextContent('No listings');
+    await pressKey(KEY.enter);
+    expect(button('Live')).toHaveAttribute('aria-current', 'page');
+    expect(button('Tune News')).toBeInTheDocument();
+    await waitFor(() => expect(button('Watching Music')).toHaveFocus());
+    await pressKey(KEY.back);
+    await waitFor(() => expect(button('Live')).toHaveFocus());
+    expect(screen.queryByText('Watching Music')).toBeNull();
+    expect(onPlay).not.toHaveBeenCalled();
+  });
+
+  it('opens Explore all on the matching group without playing', async () => {
+    open(tvCapabilities({ home_rows: true }), [
+      tvRow('Music', { source: 'group', group: 'Charts' }),
+    ]);
+    const row = await screen.findByTestId('row-tv:Music');
+    fireEvent.click(within(row).getByRole('button', { name: /Explore all/ }));
+    expect(button('Tune Charts')).toBeInTheDocument();
+    expect(screen.queryByText(/Watching/)).toBeNull();
+  });
+});

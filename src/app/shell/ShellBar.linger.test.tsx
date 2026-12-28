@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { Session } from '../../api/session';
 import { BASE_URL, account } from '../../test/apiFixtures';
 import { branding, profile, profileCollection } from '../../test/flowFixtures';
+import { noTVEndpoint } from '../../test/liveShellFixtures';
 import { getPlatform, setPlatformForTests } from '../../platform';
 import { memoryStorage, renderWithSilo } from '../../test/renderFlow';
 import { Focusable, getCurrentFocusKey, setFocus } from '../nav';
@@ -34,6 +35,7 @@ vi.mock('../../features/home/HomeScreen', () => {
 });
 
 const server = setupServer(
+  noTVEndpoint(),
   http.get(`${BASE_URL}/api/v2/profiles`, () =>
     HttpResponse.json(profileCollection([profile({ id: 'p1', name: 'Alex' })])),
   ),

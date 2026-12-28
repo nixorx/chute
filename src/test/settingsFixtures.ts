@@ -6,11 +6,13 @@ import type { components } from '../api/generated/schema';
 import { BUFFERING_FEATURE } from '../playback/session/bufferingQuality';
 import { BASE_URL } from './apiFixtures';
 import { library } from './flowFixtures';
+import { noTVEndpoint } from './liveShellFixtures';
 
 type S = components['schemas'];
 
 /** The contract defaults of the keys the app reads (what a server answers when nothing is stored). */
 const SERVER_DEFAULTS: Record<string, unknown> = {
+  'tv.live_buffer_seconds': 0,
   'ui.app_language': null,
   'ui.title_art': true,
   'ui.text_scale': 'default',
@@ -104,6 +106,7 @@ export interface SettingsCalls {
 }
 
 const INTRODUCED_IN: Record<string, number> = {
+  'tv.live_buffer_seconds': 39,
   'ui.app_language': 28,
   'ui.title_art': 16,
   'ui.text_scale': 1,
@@ -151,6 +154,7 @@ export function serveSettings(server: SetupServer, options: SettingsServe = {}):
   const revision = options.manifestRevision ?? 40;
   const introduced = options.introducedIn ?? INTRODUCED_IN;
   server.use(
+    noTVEndpoint(),
     http.get(`${BASE_URL}/api/v2/settings/contract/capabilities`, async ({ request }) => {
       calls.capabilities.push(request.clone());
       await options.gate;

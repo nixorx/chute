@@ -65,8 +65,9 @@ export class HtmlVideoEngine implements PlayerEngine {
     // headers, so the URL carries no token.
     if (options.hls && !options.nativeHls && Hls.isSupported()) {
       const headersFor = options.headers;
-      const startPosition = options.startAt?.() ?? 0;
-      this.heldTime = startPosition;
+      // hls.js uses -1 to follow the live playlist. Zero would request the oldest segment.
+      const startPosition = options.live ? -1 : (options.startAt?.() ?? 0);
+      this.heldTime = options.live ? null : startPosition;
       const hls = new Hls({
         // The first segment requested is the one that plays: a server that transcodes on demand
         // moves its transcode to whatever segment is asked for.
@@ -103,7 +104,11 @@ export class HtmlVideoEngine implements PlayerEngine {
             : data.type === Hls.ErrorTypes.MEDIA_ERROR
               ? 3
               : 4;
-        this.hlsError = { code, message: `hls.js ${data.type}: ${data.details}` };
+        this.hlsError = {
+          code,
+          message: `hls.js ${data.type}: ${data.details}`,
+          ...(data.response?.code ? { httpStatus: data.response.code } : {}),
+        };
         for (const handler of [...this.errorHandlers]) handler();
       });
       // A loaded fragment is media data arriving (playlists and keys are not).
@@ -123,7 +128,7 @@ export class HtmlVideoEngine implements PlayerEngine {
   private rebuild(hls: Hls): void {
     this.heldTime = this.currentTime;
     // hls.js returns to the element's time, but to its configured start when that time is 0.
-    hls.config.startPosition = this.heldTime;
+    if (this.heldTime || hls.config.startPosition !== -1) hls.config.startPosition = this.heldTime;
     hls.recoverMediaError();
     // The rebuild reloads the element, whose autoplay would start a paused playback.
     if (this.halted) this.el.pause();

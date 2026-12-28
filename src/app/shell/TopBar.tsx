@@ -117,7 +117,7 @@ export function TopBar({
             {branding.serverName}
           </span>
         </div>
-        <nav className="tabs" aria-label={t('shell.tabs')}>
+        <nav className="tabs" data-live={tabs.includes('live')} aria-label={t('shell.tabs')}>
           <Focusable className="bar-button" aria-label={t(TAB_LABELS.search)} {...opens('search')}>
             <span className="search-symbol" aria-hidden="true">
               <Search size={38} strokeWidth={2.25} />

@@ -6,6 +6,7 @@ import type { SetupServer } from 'msw/node';
 import type { components } from '../api/generated/schema';
 import { BASE_URL } from './apiFixtures';
 import { catalogItem } from './flowFixtures';
+import { noTVEndpoint } from './liveShellFixtures';
 import { recipeCatalog } from './progressFixtures';
 
 type S = components['schemas'];
@@ -105,6 +106,7 @@ export function serveHome(server: SetupServer, options: HomeServe = {}): HomeCal
   const calls: HomeCalls = { capabilities: 0, lists: [], rows: [], dismissals: [], pages: [] };
   const sections = options.sections ?? [homeSection('recent')];
   server.use(
+    noTVEndpoint(),
     http.get(`${BASE_URL}/api/v2/home/capabilities`, () => {
       calls.capabilities += 1;
       return options.capabilities === 'fail'

@@ -161,6 +161,7 @@ export function GuideRows({
   clock,
   onFocus,
   onFavorite,
+  onTune,
   onSlot,
   onMore,
 }: {
@@ -173,6 +174,7 @@ export function GuideRows({
   clock: Clock;
   onFocus: (row: number, column: number) => void;
   onFavorite: (channel: Channel) => void;
+  onTune: (channel: Channel) => void;
   onSlot: (line: Line, slot: Slot) => void;
   onMore: () => void;
 }) {
@@ -245,11 +247,8 @@ export function GuideRows({
                 </Focusable>
                 <Focusable
                   {...button(CHANNEL)}
-                  onClick={() => {
-                    const current = line.slots[slotAt(line, now)];
-                    if (current) onSlot(line, current);
-                  }}
-                  aria-label={t('live.guide.details', { channel: channel.name })}
+                  onClick={() => onTune(channel)}
+                  aria-label={t('live.guide.watch', { channel: channel.name })}
                 >
                   <Station channel={channel} />
                 </Focusable>

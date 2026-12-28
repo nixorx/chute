@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { whenNavIdle } from '../../app/nav';
 import { useSilo } from '../../app/SiloContext';
 import { useLanguage, useT, type MessageKey } from '../../i18n';
@@ -77,11 +77,14 @@ export type Featured =
  */
 export function Hero({
   item,
+  children,
   wide = false,
   featured = null,
   restMs = HERO_REST_MS,
 }: {
   item: CatalogItem | null;
+  /** A live channel preview takes the same place as a focused catalog card. */
+  children?: ReactNode;
   /** The card is a wide one: its row shows the episode line and the time left under it. */
   wide?: boolean;
   featured?: Featured | null;
@@ -95,20 +98,21 @@ export function Hero({
     carousel = (
       <Carousel
         slides={featured.slides}
-        shown={item === null}
+        shown={item === null && !children}
         onPlay={featured.onPlay}
         onOpen={featured.onOpen}
       />
     );
   } else if (featured?.kind === 'error') {
     carousel = <HeroError text={featured.text} onRetry={featured.onRetry} />;
-  } else if (featured?.kind === 'loading' && item === null) {
+  } else if (featured?.kind === 'loading' && item === null && !children) {
     return <HeroSkeleton />;
   }
   return (
     <div className="hero" data-testid="hero" data-content-id={shown?.item.content_id}>
       {carousel}
       {shown ? <FocusedCard item={shown.item} wide={shown.wide} /> : null}
+      {children}
     </div>
   );
 }

@@ -33,6 +33,8 @@ import { useLibrarySettings } from './libraries';
 import { LanguageRow } from './LanguageRow';
 import { LAUNCH_KEY, LaunchRow } from './LaunchRow';
 import { getLessMotion, setLessMotion } from './lessMotion';
+import { useTVCapabilities } from '../live/capabilities';
+import { LiveBufferRow } from './LiveBufferRow';
 import {
   LearnedLimitRow,
   LEARNED_LIMIT_KEY,
@@ -107,6 +109,8 @@ export function SettingsScreen({
   const t = useT();
   // The row only exists where the server knows the setting it edits.
   const knowsSubtitles = useServerKnowsSetting('playback.subtitle_appearance');
+  const liveDefault = useTVCapabilities()?.live_buffer_default_seconds;
+  const knowsLiveBuffer = useServerKnowsSetting('tv.live_buffer_seconds');
   const known = {
     appLanguage: useServerKnowsSetting('ui.app_language'),
     audioLanguage: useServerKnowsSetting('playback.audio_language'),
@@ -314,6 +318,11 @@ export function SettingsScreen({
         focusKey: LEARNED_LIMIT_KEY,
         element: <LearnedLimitRow limit={learnedLimit} />,
       },
+      knowsLiveBuffer &&
+        liveDefault !== undefined && {
+          focusKey: 'settings-live-buffer',
+          element: <LiveBufferRow serverDefault={liveDefault} />,
+        },
     ]),
     ...group('settings.group.skipping', [
       known.intro && {

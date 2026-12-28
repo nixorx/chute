@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toApiError } from '../../../api/client';
-import { SelfFocusing, useBackHandler, useReturnFocus } from '../../../app/nav';
+import { SelfFocusing, useBackHandler, usePointed, useReturnFocus } from '../../../app/nav';
 import { useSilo } from '../../../app/SiloContext';
 import { useLanguage, useT, type MessageKey } from '../../../i18n';
 import { HtmlVideoEngine } from '../../../playback/engine/HtmlVideoEngine';
@@ -28,6 +28,9 @@ import './player.css';
 export interface LivePlayerProps {
   channel: S['TVChannel'];
   capabilities?: S['TVCapabilities'];
+  docked: boolean;
+  onDock: () => void;
+  onExpand: () => void;
   onClose: () => void;
   onChannel: (channel: S['TVChannel']) => void;
 }
@@ -44,15 +47,16 @@ type Ready = Extract<SessionState, { kind: 'ready' }>;
 // The signed master supplies the live point and its own grant on every load.
 const LIVE_HLS = { hls: true, live: true };
 
-function Fullscreen({ onClose }: Pick<LivePlayerProps, 'onClose'>) {
-  useBackHandler(onClose);
+function Fullscreen({ onDock }: Pick<LivePlayerProps, 'onDock'>) {
+  useBackHandler(onDock);
   useReturnFocus('shell-tab-live');
   return null;
 }
 
-/** Leaving the player releases the active channel session. */
+/** Docking moves the same player; leaving it releases the active session. */
 export function LivePlayer(props: LivePlayerProps) {
   const { client, baseUrl } = useSilo();
+  const pointed = usePointed('live-docked-video');
   const { known, values } = useProfileSettings();
   // A missing settings contract falls back to the defaults. Another observer (e.g. subtitles)
   // can retry the read later, but must never trigger another tune of a playing channel.
@@ -86,8 +90,15 @@ export function LivePlayer(props: LivePlayerProps) {
   const view = { ...props, controller, retry, values };
   return (
     <SelfFocusing>
-      <div className="live-picture" data-testid="live-player">
-        <Fullscreen onClose={props.onClose} />
+      <div
+        className={props.docked ? 'live-picture live-docked' : 'live-picture'}
+        data-testid="live-player"
+        data-docked={props.docked}
+        data-focus-key={props.docked ? 'live-docked-video' : undefined}
+        data-pointed={pointed}
+        onClick={props.docked ? props.onExpand : undefined}
+      >
+        {!props.docked && <Fullscreen onDock={props.onDock} />}
         {state.kind === 'scheduled' ? (
           <ScheduledPlayer key={state.revision} view={view} slot={state} />
         ) : state.kind === 'live' ? (
@@ -108,7 +119,7 @@ function PlayerMessage({ view, message }: { view: PlayerView; message?: MessageK
         {!message && <span className="spinner" aria-hidden />}
         {t(message ?? 'player.loading')}
       </div>
-      <LiveControls view={view} failed={!!message} />
+      {!view.docked && <LiveControls view={view} failed={!!message} />}
     </>
   );
 }
@@ -387,8 +398,12 @@ function Picture({
           {t('player.loading')}
         </div>
       )}
-      {ready && <PlayerSubtitles plan={ready.plan} position={position} lifted={lifted} />}
-      <LiveControls view={view} actions={actions} program={program} onVisible={setLifted} />
+      {ready && !view.docked && (
+        <PlayerSubtitles plan={ready.plan} position={position} lifted={lifted} />
+      )}
+      {!view.docked && (
+        <LiveControls view={view} actions={actions} program={program} onVisible={setLifted} />
+      )}
     </>
   );
 }

@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, Star } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  Search,
+  SlidersHorizontal,
+  Square,
+  Star,
+} from 'lucide-react';
 import type { components } from '../../../api/generated/schema';
 import {
   FocusGroup,
@@ -24,6 +32,8 @@ import './guide.css';
 type TV = components['schemas'];
 interface Props {
   onTune: (channel: Channel) => void;
+  playing?: Channel;
+  onStop: () => void;
   initialFilter?: Pick<TV['TVHomeRow'], 'source' | 'collection_id' | 'group'>;
   capabilities?: TV['TVCapabilities'];
 }
@@ -36,7 +46,7 @@ function initialSelection(source: Props['initialFilter']): Selection {
   return { filter: {} };
 }
 
-export function LiveGuide({ onTune, initialFilter, capabilities }: Props) {
+export function LiveGuide({ onTune, playing, onStop, initialFilter, capabilities }: Props) {
   const t = useT();
   const lang = useLanguage();
   const notify = useNotify();
@@ -147,6 +157,7 @@ export function LiveGuide({ onTune, initialFilter, capabilities }: Props) {
     'live-filter',
     'live-search',
     ...(full ? ['live-earlier', 'live-today', 'live-later'] : []),
+    ...(playing ? ['live-expand', 'live-guide-stop'] : []),
   ];
   const arrows: ArrowHandler = (direction, key) => {
     const at = tools.indexOf(key);
@@ -160,7 +171,7 @@ export function LiveGuide({ onTune, initialFilter, capabilities }: Props) {
   };
 
   return (
-    <div className="live-guide">
+    <div className="live-guide" data-docked={!!playing}>
       <FocusGroup
         className="live-guide-tools"
         focusKey="live-tools"
@@ -228,6 +239,27 @@ export function LiveGuide({ onTune, initialFilter, capabilities }: Props) {
             </Button>
           </>
         ) : null}
+        {playing ? (
+          <div className="live-guide-dock">
+            <Button
+              focusKey="live-expand"
+              aria-label={t('live.guide.expand', { channel: playing.name })}
+              onClick={() => onTune(playing)}
+            >
+              <Maximize2 size={30} aria-hidden="true" />
+            </Button>
+            <Button
+              focusKey="live-guide-stop"
+              aria-label={t('live.guide.stop')}
+              onClick={() => {
+                moveFocusTo(full ? 'live-full' : 'live-now');
+                onStop();
+              }}
+            >
+              <Square size={28} fill="currentColor" aria-hidden="true" />
+            </Button>
+          </div>
+        ) : null}
       </FocusGroup>
       <div className="live-guide-summary">
         {line && slot && clock ? <Highlights line={line} slot={slot} clock={clock} /> : null}
@@ -252,6 +284,7 @@ export function LiveGuide({ onTune, initialFilter, capabilities }: Props) {
           end={end}
           now={now}
           clock={clock}
+          playing={playing}
           onFocus={focus}
           onFavorite={(channel) => {
             if (!favorite.isPending) favorite.mutate(channel);

@@ -19,22 +19,29 @@ import { ShellMemory } from './tabs';
 
 // Exercise the shell's actual focus and screen ownership with small stand-ins for both screens.
 vi.mock('../../features/live/guide/LiveGuide', () => ({
-  LiveGuide({ onTune, initialFilter }: ComponentProps<typeof LiveGuide>) {
+  LiveGuide({ onTune, initialFilter, playing, onStop }: ComponentProps<typeof LiveGuide>) {
     return (
       <>
         <Focusable focusKey="guide-tune" onClick={() => onTune(onNow().items[0]!.channel)}>
           Tune {initialFilter?.group}
         </Focusable>
+        {playing && (
+          <Focusable focusKey="guide-stop" onClick={onStop}>
+            Stop {playing.name}
+          </Focusable>
+        )}
       </>
     );
   },
 }));
 vi.mock('../../features/live/player/LivePlayer', () => ({
-  LivePlayer({ channel, onClose, onChannel }: ComponentProps<typeof LivePlayer>) {
-    return (
+  LivePlayer({ channel, docked, onDock, onExpand, onChannel }: ComponentProps<typeof LivePlayer>) {
+    return docked ? (
+      <button onClick={onExpand}>Expand {channel.name}</button>
+    ) : (
       <FullScreen
         name={channel.name}
-        close={onClose}
+        dock={onDock}
         change={() => onChannel(onNow().items[1]!.channel)}
       />
     );
@@ -43,15 +50,15 @@ vi.mock('../../features/live/player/LivePlayer', () => ({
 
 function FullScreen({
   name,
-  close,
+  dock,
   change,
 }: {
   name: string;
-  close: () => void;
+  dock: () => void;
   change: () => void;
 }) {
   useReturnFocus('shell-tab-live');
-  useBackHandler(close);
+  useBackHandler(dock);
   useEffect(() => {
     void setFocus('live-player-test');
   }, []);
@@ -142,7 +149,7 @@ describe('Live TV in the shell', () => {
     expect(home).not.toHaveBeenCalled();
   });
 
-  it('tunes from the guide and stops with Back', async () => {
+  it('tunes from the guide, docks back on the opener, expands, and drops playback when switching tabs', async () => {
     const { memory, home } = open(tvCapabilities());
     await screen.findByRole('button', { name: 'Live' });
     await waitFor(() => expect(button('Home')).toHaveFocus());
@@ -160,12 +167,16 @@ describe('Live TV in the shell', () => {
     expect(button('Watching Music')).toHaveFocus();
     await pressKey(KEY.back);
     await waitFor(() => expect(opener).toHaveFocus());
-    expect(screen.queryByText('Watching Music')).toBeNull();
+    fireEvent.click(button('Expand Music'));
+    await waitFor(() => expect(button('Watching Music')).toHaveFocus());
+    await pressKey(KEY.back);
     await pressKey(KEY.back);
     expect(button('Live')).toHaveFocus();
     await pressKey(KEY.back);
     expect(button('Home')).toHaveFocus();
+    expect(screen.queryByText('Expand Music')).toBeNull();
     fireEvent.click(button('Live'));
+    expect(screen.queryByText('Stop Music')).toBeNull();
     expect(home).not.toHaveBeenCalled();
   });
 
@@ -230,7 +241,8 @@ describe('Live TV in the shell', () => {
     await waitFor(() => expect(button('Watching Music')).toHaveFocus());
     await pressKey(KEY.back);
     await waitFor(() => expect(button('Live')).toHaveFocus());
-    expect(screen.queryByText('Watching Music')).toBeNull();
+    fireEvent.click(button('Stop Music'));
+    expect(screen.queryByText('Expand Music')).toBeNull();
     expect(onPlay).not.toHaveBeenCalled();
   });
 

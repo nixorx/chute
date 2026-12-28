@@ -180,6 +180,14 @@ npm run generate:api
 
 `openapi:update` reads the server from `SILO_SERVER` and stores a slimmed copy of its specification, never the address.
 
+### Live TV
+
+Use a server whose OpenAPI document includes the [Silo TV API](https://github.com/Silo-Server/silo-server/blob/main/docs/tv-api.md) when refreshing the pinned client. Older servers still work at runtime. Chute checks `GET /api/v2/tv/capabilities` for the active profile and shows Live only when `state` is `available` and `allowed` is true. The server also decides which On Now rows appear on Home.
+
+Tuning a scheduled channel starts playback protocol v3 at the server's position with `origin: "tv"` and `progress_persistence: "client"`. This keeps the viewer's library resume point intact. At the end of the slot the player tunes again. A tuner or playlist channel uses a separate TV session. The HLS master URL contains its own grant. Never log that URL or add account credentials to it. The player keeps sending heartbeats while docked and releases the session when it closes. Servers with settings revision 39 and a live buffer default let viewers choose automatic buffering or add five or ten seconds on this TV. The change applies on the next tune.
+
+After `npm run build`, run `npx playwright test e2e/flows/live.spec.ts` to exercise the guide, Home, docking and session cleanup against a local test server. On an LG TV, also check that the channel keys switch stations, Back keeps the picture moving in the guide, and Go to live catches up after a pause.
+
 ## Project layout
 
 | Path | What is there |
@@ -187,6 +195,7 @@ npm run generate:api
 | `src/api/` | the generated client, the transport layer (direct or through the JS service), sign-in tokens and refresh |
 | `src/app/` | app root, flow and routing, the shell with the top bar, focus navigation (`nav/`), server list |
 | `src/features/` | the screens: sign-in, profiles, home, library, detail, box sets, person, search, settings, branding |
+| `src/features/live/` | TV capabilities, Home channel rows, programme guide, tuning and the dockable channel player |
 | `src/playback/` | the player: engine over the video element and hls.js, the protocol v3 session (`session/`), the overlay (`osd/`), menus, skips, subtitles, the device profile |
 | `src/platform/` | the `Platform` adapter: everything webOS-specific, with a browser implementation (a Tizen one follows in Phase 6); `shared/` holds what both use, among it the encrypted store for sign-ins |
 | `src/ui/` | shared UI: cards, rows, grids, skeletons, images |

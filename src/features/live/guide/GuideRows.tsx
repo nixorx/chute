@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Star } from 'lucide-react';
+import { Radio, Star } from 'lucide-react';
 import { Focusable, FocusGroup, moveFocusTo, type ArrowHandler } from '../../../app/nav';
 import { useT } from '../../../i18n';
 import {
@@ -159,6 +159,7 @@ export function GuideRows({
   end,
   now,
   clock,
+  playing,
   onFocus,
   onFavorite,
   onTune,
@@ -172,6 +173,7 @@ export function GuideRows({
   end: number;
   now: number;
   clock: Clock;
+  playing?: Channel;
   onFocus: (row: number, column: number) => void;
   onFavorite: (channel: Channel) => void;
   onTune: (channel: Channel) => void;
@@ -228,6 +230,7 @@ export function GuideRows({
               style={{ top: (index - top) * ROW_HEIGHT }}
               onArrow={arrow(line, index)}
               preferredChildFocusKey={guideKey(line, slotAt(line, now))}
+              data-playing={channel.id === playing?.id}
             >
               <div className="live-guide-station">
                 <Focusable
@@ -251,6 +254,7 @@ export function GuideRows({
                   aria-label={t('live.guide.watch', { channel: channel.name })}
                 >
                   <Station channel={channel} />
+                  {channel.id === playing?.id ? <Radio aria-hidden="true" /> : null}
                 </Focusable>
               </div>
               <div className="live-guide-cells">

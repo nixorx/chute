@@ -1,4 +1,5 @@
 {
+  "live.player.guide": "Im Programm anzeigen",
   "live.player.channels": "Sender",
   "live.player.previous": "Vorheriger Sender",
   "live.player.next": "Nächster Sender",
@@ -32,6 +33,8 @@
   "live.guide.earlier": "Früher",
   "live.guide.current": "Jetzt",
   "live.guide.later": "Später",
+  "live.guide.expand": "{channel} im Vollbild ansehen",
+  "live.guide.stop": "Wiedergabe beenden",
   "live.guide.loading": "Sender werden geladen …",
   "live.guide.failed": "Das TV-Programm konnte nicht geladen werden.",
   "live.guide.empty": "Keine Sender gefunden.",

@@ -1,3 +1,4 @@
+/* Leave the same 352 × 198 space the channel occupies when it is docked. */
 .live-guide {
   --station-width: 380px;
   --guide-accent: var(--accent, #70d6c5);
@@ -6,8 +7,12 @@
   left: var(--safe-x);
   right: var(--safe-x);
 }
+.live-guide[data-docked='true'] {
+  --dock-width: 462px;
+}
 .live-guide-tools,
 .live-guide-summary {
+  margin-right: var(--dock-width, 0px);
 }
 .live-guide-tools,
 .live-guide-tools .btn,
@@ -48,6 +53,14 @@
 .live-guide-tools .btn[aria-pressed='true']:not(:focus) {
   background: var(--chrome-selected);
   border-bottom-color: var(--guide-accent);
+}
+.live-guide-dock {
+  position: absolute;
+  right: 374px;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 .live-guide-summary {
   height: 145px;
@@ -168,6 +181,9 @@
 .live-guide-station {
   box-sizing: border-box;
   padding-right: 16px;
+}
+.live-guide-row[data-playing='true'] .live-guide-station button:last-child {
+  border-color: var(--guide-accent);
 }
 .live-guide-cells {
   flex: 1;
@@ -290,6 +306,9 @@
     right: 5vw;
     --station-width: 320px;
   }
+  .live-guide[data-docked='true'] {
+    --dock-width: 375px;
+  }
   .live-guide-tools {
     gap: 6px;
   }
@@ -298,6 +317,13 @@
     font-size: var(--fs-small);
     max-width: 164px;
     white-space: nowrap;
+  }
+  .live-guide[data-docked='true'] .live-guide-tools .live-guide-label {
+    display: none;
+  }
+  .live-guide-dock {
+    right: calc(256px + var(--safe-x) - 5vw + 8px);
+    gap: 8px;
   }
   .live-guide-row button {
     font-size: var(--fs-small);

@@ -10,6 +10,21 @@
   background: #000;
 }
 
+.live-picture.live-docked {
+  top: 150px;
+  right: var(--safe-x);
+  left: auto;
+  bottom: auto;
+  width: 352px;
+  height: 198px;
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+.live-docked[data-pointed='true'] {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+}
+
 .live-video,
 .live-controls,
 .live-message {
@@ -31,6 +46,11 @@
   text-align: center;
   font-size: var(--fs-row-title);
   background: rgba(0, 0, 0, 0.62);
+}
+
+.live-docked .live-message {
+  padding: 8px;
+  font-size: var(--fs-small);
 }
 
 .live-strip {
@@ -126,6 +146,11 @@
 }
 
 @media (max-width: 1500px) {
+  .live-picture.live-docked {
+    width: 256px;
+    height: 144px;
+  }
+
   .live-channel-list {
     width: 480px;
     padding: 30px var(--safe-x) 30px 32px;

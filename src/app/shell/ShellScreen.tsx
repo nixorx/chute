@@ -193,10 +193,14 @@ export function ShellScreen({
   const signOut = useSignOut();
   const tv = useTVCapabilities();
   const [channel, setChannel] = useState<TVChannel>();
+  const [docked, setDocked] = useState(false);
   const [liveRow, setLiveRow] = useState<TVHomeRow>();
   const stop = useCallback(() => setChannel(undefined), []);
+  const dock = useCallback(() => setDocked(true), []);
+  const expand = useCallback(() => setDocked(false), []);
   const tune = useCallback((next: TVChannel) => {
     setChannel(next);
+    setDocked(false);
   }, []);
 
   // The tab that has the focus first; later changes of the selection must not move it.
@@ -349,7 +353,15 @@ export function ShellScreen({
               data-testid={`tab-${selected}`}
             >
               {selected === 'live' ? (
-                tv && <LiveGuide capabilities={tv} initialFilter={liveRow} onTune={tune} />
+                tv && (
+                  <LiveGuide
+                    capabilities={tv}
+                    initialFilter={liveRow}
+                    onTune={tune}
+                    playing={channel}
+                    onStop={stop}
+                  />
+                )
               ) : (
                 <TabContent
                   tab={selected}
@@ -406,7 +418,15 @@ export function ShellScreen({
           </main>
         </FocusTrackerContext.Provider>
         {tv && selected === 'live' && channel ? (
-          <LivePlayer capabilities={tv} channel={channel} onChannel={setChannel} onClose={stop} />
+          <LivePlayer
+            capabilities={tv}
+            channel={channel}
+            docked={docked}
+            onChannel={setChannel}
+            onDock={dock}
+            onExpand={expand}
+            onClose={stop}
+          />
         ) : null}
       </ShellBarContext.Provider>
     </ShellBackContext.Provider>

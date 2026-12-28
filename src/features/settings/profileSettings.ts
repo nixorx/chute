@@ -181,6 +181,7 @@ const QUALITIES = ['auto', '480p', '720p', '1080p', '2160p'] as const;
  * its range is treated as absent, so a bad answer can never break a screen.
  */
 export const PROFILE_SETTINGS = {
+  'tv.live_buffer_seconds': oneOf(39, [0, 5, 10] as const, 0),
   // The language of the app's own menus and messages; null = "Match device" (the TV's language).
   // The server knows it from revision 28 and it applies per device.
   'ui.app_language': optionalLanguage(28),
@@ -465,6 +466,7 @@ export function useProfileSetting<K extends ProfileSettingKey>(
  * among their allowed scopes, and the device wins).
  */
 const DEVICE_SETTING_KEYS = [
+  'tv.live_buffer_seconds',
   'ui.app_language',
   'ui.text_scale',
   'ui.text_weight',

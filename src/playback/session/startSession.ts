@@ -237,6 +237,7 @@ export interface StartRequest {
   fileId: string;
   /** A file the viewer picked is the one to play, not one of its alternate versions. */
   pinnedFile: boolean;
+  origin?: 'tv';
   profileId: string;
   attemptId: string;
   quality: string;
@@ -260,6 +261,7 @@ export function requestStart(client: SiloClient, start: StartRequest) {
       file_id: start.fileId,
       // A file the viewer picked is the one to play, not one of its alternate versions.
       ...(start.pinnedFile ? { allow_alternate_versions: false } : {}),
+      ...(start.origin ? { origin: start.origin, progress_persistence: 'client' } : {}),
       profile_id: start.profileId,
       playback_attempt_id: start.attemptId,
       quality_preference: start.quality,

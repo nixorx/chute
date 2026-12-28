@@ -85,13 +85,24 @@ function lineup(start: number) {
   return { guide, now };
 }
 
-/** A lineup with one scheduled library file and one live channel for guide navigation. */
+/** A lineup with one scheduled library file and one live channel that can be tuned. */
 export const liveArea: Area = ({ live }) => {
   if (!live) return { answer: () => false };
   const start = Math.floor(Date.now() / step) * step;
-  const { now } = lineup(start);
+  const { guide, now } = lineup(start);
+  const session: TV['TVLiveSession'] = {
+    id: 'air',
+    channel_id: '2',
+    mode: 'live',
+    state: 'ready',
+    expires_at: time(start + 3 * step),
+    heartbeat_interval_seconds: 1,
+    master_url: '/api/v2/tv/media/master.m3u8',
+    timeshift_window_seconds: 60,
+    inventory: { captions: [] },
+  };
   return {
-    answer({ route, params, send }) {
+    answer({ route, params, send, sendFile, sendNothing }) {
       switch (route) {
         case 'GET /api/v2/tv/capabilities':
           return send(200, {
@@ -104,10 +115,66 @@ export const liveArea: Area = ({ live }) => {
             live_hevc: false,
             timeshift_window_seconds: 60,
           } satisfies TV['TVCapabilities']);
+        case 'GET /api/v2/tv/home-rows':
+          return send(200, {
+            items: [
+              {
+                id: 'air',
+                title: 'On Now',
+                source: 'group',
+                group: 'City',
+                own: false,
+                available: true,
+                after: null,
+                hidden: false,
+                item_limit: 6,
+              },
+            ],
+          } satisfies TV['TVHomeRowList']);
         case 'GET /api/v2/tv/on-now':
           return send(200, params.has('group') ? { ...now, items: now.items.slice(1) } : now);
         case 'GET /api/v2/tv/guide':
           return send(200, lineup(Date.parse(params.get('start')!)).guide);
+        case 'POST /api/v2/tv/channels/1/tune':
+          return send(200, {
+            status: 'on_air',
+            mode: 'scheduled',
+            lineup_revision: 'one',
+            server_time: guide.server_time,
+            program: now.items[0]!.now!.program,
+            file_id: 'file-m2',
+            media_item_id: 'm2',
+            start_position_seconds: 600,
+            slot_end_at: time(start + step),
+          } satisfies TV['TVTune']);
+        case 'POST /api/v2/tv/channels/2/tune':
+          return send(200, {
+            status: 'session_required',
+            mode: 'live',
+            lineup_revision: 'one',
+            server_time: guide.server_time,
+            program: now.items[1]!.now!.program,
+          } satisfies TV['TVTune']);
+        case 'POST /api/v2/tv/channels/2/session':
+          return send(201, session);
+        case 'POST /api/v2/tv/sessions/air/heartbeat':
+          return send(200, session);
+        case 'GET /api/v2/tv/media/master.m3u8':
+          // The fake library stream keeps the segments waiting until the player closes.
+          return sendFile(
+            'application/vnd.apple.mpegurl',
+            [
+              '#EXTM3U',
+              '#EXT-X-TARGETDURATION:6',
+              '#EXT-X-MEDIA-SEQUENCE:0',
+              ...[0, 1, 2, 3].flatMap((i) => [
+                '#EXTINF:6,',
+                '/api/v2/stream/e2e-session?segment=' + i,
+              ]),
+            ].join('\n'),
+          );
+        case 'DELETE /api/v2/tv/sessions/air':
+          return sendNothing();
         default:
           return false;
       }

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { useCallback, useRef, type ComponentProps } from 'react';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { components } from '../../../api/generated/schema';
 import { Session } from '../../../api/session';
 import { getCurrentFocusKey, setFocus, useBackHandler } from '../../../app/nav';
@@ -110,6 +110,7 @@ function BackHost(props: ComponentProps<typeof LiveGuide>) {
 function setup(options: Partial<ComponentProps<typeof LiveGuide>> = {}) {
   const requests: URLSearchParams[] = [];
   const start = halfHour(Date.now());
+  const onTune = vi.fn();
   const session = new Session(memoryStorage());
   session.set({
     accessToken: 'a',
@@ -132,13 +133,13 @@ function setup(options: Partial<ComponentProps<typeof LiveGuide>> = {}) {
       return HttpResponse.json(onNow(start));
     }),
   );
-  const render = () => renderWithSilo(<BackHost {...options} />, { session });
-  return { start, requests, render };
+  const render = () => renderWithSilo(<BackHost onTune={onTune} {...options} />, { session });
+  return { start, requests, onTune, render };
 }
 
 describe('Live TV guide', () => {
-  it('opens on a timed grid and restores a future cell after reading its details', async () => {
-    const { render, start, requests } = setup();
+  it('opens on a timed grid, tunes with OK, and restores a future cell after reading its details', async () => {
+    const { render, start, requests, onTune } = setup();
     server.use(
       http.get(base + 'programs/B0', () =>
         HttpResponse.json({
@@ -156,6 +157,8 @@ describe('Live TV guide', () => {
     await focused('live-full');
     await pressKey(KEY.down);
     await focused('live:1:0');
+    await pressKey(KEY.enter);
+    expect(onTune).toHaveBeenCalledWith(channel('1'));
     await pressKey(KEY.right);
     await pressKey(KEY.enter);
     expect(await screen.findByText('A preview of the next program.')).toBeInTheDocument();
@@ -163,6 +166,7 @@ describe('Live TV guide', () => {
     await focused('live:1:1');
     await pressKey(KEY.down);
     await focused('live:2:1');
+    expect(onTune).toHaveBeenCalledTimes(1);
   });
   it('steps forward and backward through guide windows and jumps back to now', async () => {
     const { render, requests, start } = setup();
@@ -179,7 +183,7 @@ describe('Live TV guide', () => {
     await waitFor(() => expect(requests[3]?.get('start')).toBe(iso(start - SPAN)));
   });
   it('shows the current and next program, signed art, progress', async () => {
-    const { render } = setup();
+    const { render, onTune } = setup();
     const { container } = render();
     await screen.findByText('Channel 1');
     await pressKey(KEY.right);
@@ -192,6 +196,9 @@ describe('Live TV guide', () => {
     );
     fireEvent.error(container.querySelector('.live-guide-logo img')!);
     expect(screen.getByText('CH')).toBeInTheDocument();
+    await pressKey(KEY.down);
+    await pressKey(KEY.enter);
+    expect(onTune).toHaveBeenCalledWith(expect.objectContaining({ id: '5' }));
   });
   it('starts On Now in the row opened from Home', async () => {
     const { render, requests } = setup({ initialFilter: { source: 'group', group: 'Late night' } });
@@ -302,8 +309,8 @@ describe('Live TV guide', () => {
     await screen.findByText('No channels found.');
     await focused('live-favorites');
   });
-  it('keeps off-air and unsupported channels visible', async () => {
-    const { render, start } = setup();
+  it('keeps off-air and unsupported channels visible and tunes a live channel with no listing', async () => {
+    const { render, start, onTune } = setup();
     const data = onNow(start);
     data.items[0]!.now!.program.listing = 'none';
     data.items.push({ channel: channel('6'), reason: 'no_program' });
@@ -316,6 +323,12 @@ describe('Live TV guide', () => {
     fireEvent.click(screen.getByText('On Now'));
     await screen.findByText('Channel 5');
     expect(screen.getAllByText('No listings').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByText('Nothing on'));
+    fireEvent.click(screen.getByText('Show E'));
+    expect(await screen.findByText('This channel can’t be played.')).toBeInTheDocument();
+    expect(onTune).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByText('No listings').at(-1)!);
+    expect(onTune).toHaveBeenCalledWith(data.items[0]!.channel);
   });
   it('restarts a changed lineup, follows the next cursor and only mounts nearby rows', async () => {
     const { render, start } = setup();

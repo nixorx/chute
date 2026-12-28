@@ -77,6 +77,19 @@ beforeEach(() => {
 });
 
 describe('HtmlVideoEngine source path', () => {
+  it('reports a retired HLS request by status without exposing its grant', () => {
+    const { engine } = setup();
+    engine.setSource(URL, { hls: true });
+    FakeHls.instances[0]!.fail({
+      fatal: true,
+      type: 'networkError',
+      details: 'fragLoadError',
+      response: { code: 410, url: URL },
+    });
+    expect(engine.error?.httpStatus).toBe(410);
+    expect(JSON.stringify(engine.error)).not.toContain(URL);
+  });
+
   it('plays HLS through hls.js with the exact URL and leaves el.src alone', () => {
     const { el, engine } = setup();
     engine.setSource(URL, { hls: true });
@@ -131,6 +144,16 @@ describe('HtmlVideoEngine source path', () => {
 describe('HtmlVideoEngine start position', () => {
   const startOf = (hls: InstanceType<typeof FakeHls>) =>
     (hls.config as { startPosition: number }).startPosition;
+
+  it('lets the rolling playlist choose its live point, even after a rebuild before playback', () => {
+    const { engine } = setup();
+    engine.setSource(URL, { hls: true, live: true });
+    const hls = FakeHls.instances[0]!;
+    expect(startOf(hls)).toBe(-1);
+    expect(engine.currentTime).toBe(0);
+    hls.fail(mediaFailure);
+    expect(startOf(hls)).toBe(-1);
+  });
 
   it('creates hls.js with the start position, asked once per source', () => {
     const { engine } = setup();

@@ -203,6 +203,8 @@ describe('keysKnownAt', () => {
     expect(keysKnownAt(1)).toContain('ui.next_up_mode');
     expect(keysKnownAt(1)).toContain('ui.disabled_library_ids');
     expect(keysKnownAt(1)).toContain('ui.library_order');
+    expect(keysKnownAt(38)).not.toContain('tv.live_buffer_seconds');
+    expect(keysKnownAt(39)).toContain('tv.live_buffer_seconds');
   });
 
   it('gates the player keys by their revisions and swaps the intro key at revision 7', () => {
@@ -260,6 +262,7 @@ describe('keysKnownAt', () => {
       'playback.subtitle_language',
       'playback.subtitle_mode',
       'player.subtitle_sync_ms',
+      'tv.live_buffer_seconds',
       'ui.app_language',
       'ui.high_contrast',
       'ui.text_scale',
@@ -1420,7 +1423,11 @@ describe('a write that changes what cached reads hold', () => {
     );
     const queryClient = newQueryClient();
     queryClient.setDefaultOptions({ queries: { gcTime: Infinity } });
-    renderWithSilo(<Reset settingKey={settingKey} />, { session: sessionOf(), queryClient });
+    renderWithSilo(<Reset settingKey={settingKey} />, {
+      session: sessionOf(),
+      queryClient,
+      cardPrefs: false,
+    });
     expect(await visit(queryClient, ['detail', '1'])).toBe(1);
     expect(await visit(queryClient, ['settings', 'other'])).toBe(1);
     fireEvent.click(screen.getByText('reset'));

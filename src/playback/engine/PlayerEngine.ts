@@ -8,6 +8,8 @@ export interface TimeRange {
 }
 
 export interface EngineError {
+  /** HLS request status when the loader reports one. No grant or media URL. */
+  httpStatus?: number;
   /** MediaError codes: 1 aborted, 2 network, 3 decode, 4 source not supported. */
   code: number;
   message: string;
@@ -32,6 +34,8 @@ export interface SourceOptions {
   hls: boolean;
   /** The playlist was negotiated for the native player even when hls.js is available. */
   nativeHls?: boolean;
+  /** A rolling playlist chooses the live point from its own hold-back. */
+  live?: boolean;
   /**
    * Headers for a request the engine makes itself (hls.js playlists, keys and segments), computed
    * per request URL and read at request time, so a refreshed token applies to the next request.

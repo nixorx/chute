@@ -23,6 +23,7 @@ import './guide.css';
 
 type TV = components['schemas'];
 interface Props {
+  onTune: (channel: Channel) => void;
   initialFilter?: Pick<TV['TVHomeRow'], 'source' | 'collection_id' | 'group'>;
   capabilities?: TV['TVCapabilities'];
 }
@@ -35,7 +36,7 @@ function initialSelection(source: Props['initialFilter']): Selection {
   return { filter: {} };
 }
 
-export function LiveGuide({ initialFilter, capabilities }: Props) {
+export function LiveGuide({ onTune, initialFilter, capabilities }: Props) {
   const t = useT();
   const lang = useLanguage();
   const notify = useNotify();
@@ -129,9 +130,15 @@ export function LiveGuide({ initialFilter, capabilities }: Props) {
     setColumn(column);
     if (!focusFromPointer()) setScroll(nextScrollIndex(top, index, ROWS, rows.length));
   }
+  function tune(channel: Channel) {
+    if (channel.unplayable) notify(t('live.guide.unsupported'));
+    else onTune(channel);
+  }
   function choose(row: Line, slot: Slot) {
+    if (row.channel.unplayable) return notify(t('live.guide.unsupported'));
     if (!slot.program && !slot.block) return notify(t('live.guide.unavailable'));
-    setPanel({ channel: row.channel, slot });
+    if (full && (slot.start > now || slot.end <= now)) setPanel({ channel: row.channel, slot });
+    else tune(row.channel);
   }
   const tools = [
     'live-full',
@@ -249,6 +256,7 @@ export function LiveGuide({ initialFilter, capabilities }: Props) {
           onFavorite={(channel) => {
             if (!favorite.isPending) favorite.mutate(channel);
           }}
+          onTune={tune}
           onSlot={choose}
           onMore={() => {
             if (hasNextPage && !isFetching) void fetchNextPage();

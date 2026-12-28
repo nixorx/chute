@@ -1,0 +1,16 @@
+.live-logo .art-img {
+  box-sizing: border-box;
+  padding: 30px;
+  object-fit: contain;
+  background: var(--surface-raised);
+}
+
+.live-logo-dark .art-img {
+  background: var(--text);
+}
+
+.live-hero-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

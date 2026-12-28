@@ -7,7 +7,7 @@ test.afterAll(stopFakeServers);
 const key = (page: Page, id: string) => page.locator('[data-focus-key="' + id + '"]');
 
 async function open(page: Page, options: FakeOptions = { live: 'allowed' }) {
-  const { origin, seen } = await startFakeSilo(options);
+  const { origin, seen } = await startFakeSilo({ playerTracks: true, ...options });
   const prefix = '/api/v2/tv/';
   const calls = () =>
     seen
@@ -19,7 +19,7 @@ async function open(page: Page, options: FakeOptions = { live: 'allowed' }) {
   await page.keyboard.press('Enter');
   await expect(key(page, 'shell-tab-home')).toBeFocused({ timeout: 10_000 });
   await expect.poll(calls).toContain('GET capabilities');
-  return { calls };
+  return { calls, seen };
 }
 
 for (const access of ['missing', 'denied'] as const) {
@@ -31,25 +31,79 @@ for (const access of ['missing', 'denied'] as const) {
   });
 }
 
-test('Live TV opens the timed guide, reads a program, and returns focus without tuning', async ({
+for (const width of [1920, 1280]) {
+  test(
+    'Live TV guide tunes a scheduled library file and Back stops it at ' + width + ' px',
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: (width * 9) / 16 });
+      const { calls, seen } = await open(page);
+      await expect(key(page, 'shell-tab-live')).toBeVisible();
+      for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+      await expect(key(page, 'shell-tab-live')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(key(page, 'live:1:0')).toBeVisible();
+      await page.keyboard.press('ArrowDown');
+      await expect(key(page, 'live-full')).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      const program = key(page, 'live:1:0');
+      await expect(program).toBeFocused();
+      await expect(program).toContainText('Northern Lights');
+      await page.keyboard.press('Enter');
+      await expect(key(page, 'live-toggle')).toBeFocused();
+      const start = seen.find((call) => call.path === '/api/v2/playback/start');
+      expect(JSON.parse(start?.body ?? '{}')).toMatchObject({
+        protocol_version: 3,
+        origin: 'tv',
+        progress_persistence: 'client',
+        file_id: 'file-m2',
+        start_position: expect.any(Number),
+      });
+      expect(JSON.parse(start!.body).start_position).toBeGreaterThanOrEqual(600);
+      expect(calls().filter((call) => call === 'POST channels/1/tune')).toHaveLength(1);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('live-player')).toHaveCount(0);
+      await expect(program).toBeFocused();
+      for (let n = 2; n <= 7; n++) {
+        await page.keyboard.press('ArrowDown');
+        await expect(key(page, 'live:' + n + ':0')).toBeFocused();
+        await expect(key(page, 'live:' + n + ':0')).toBeInViewport({ ratio: 0.99 });
+      }
+      await expect
+        .poll(() =>
+          seen.some(
+            (item) => item.path === '/api/v2/playback/e2e-session' && item.method === 'DELETE',
+          ),
+        )
+        .toBe(true);
+    },
+  );
+}
+
+test('Live TV from a Home row opens a live session, plays its HLS URL and stops on exit', async ({
   page,
 }) => {
-  const { calls } = await open(page);
-  await expect(key(page, 'shell-tab-live')).toBeVisible();
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
-  await expect(key(page, 'shell-tab-live')).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(key(page, 'live:1:0')).toBeVisible();
+  const { calls, seen } = await open(page, { live: 'allowed', titleArt: true });
+  const card = page.getByRole('button', { name: /City News.*Morning Edition/ });
+  await expect(card).toBeVisible();
   await page.keyboard.press('ArrowDown');
-  await expect(key(page, 'live-full')).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  const program = key(page, 'live:1:0');
-  await expect(program).toBeFocused();
-  await expect(program).toContainText('Northern Lights');
+  await expect(card).toBeFocused();
+  await expect(page.getByTestId('live-hero')).toContainText('Morning Edition');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(key(page, 'live-toggle')).toBeFocused();
+  await expect.poll(calls).toContain('GET media/master.m3u8');
+  await expect.poll(calls).toContain('POST sessions/air/heartbeat');
+  expect(seen.find(({ path }) => path === '/api/v2/tv/media/master.m3u8')).toMatchObject({
+    authorization: undefined,
+    profileId: undefined,
+    search: '',
+  });
+  expect(calls()).toContain('POST channels/2/session');
   await page.keyboard.press('Escape');
-  await expect(program).toBeFocused();
-  expect(calls()).toContain('GET guide');
-  expect(calls().every((call) => call.startsWith('GET '))).toBe(true);
+  await expect(page.getByTestId('live-player')).toHaveCount(0);
+  await expect(key(page, 'live-now')).toHaveAttribute('aria-pressed', 'true');
+  await expect(key(page, 'shell-tab-live')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('live-player')).toHaveCount(0);
+  await expect.poll(calls).toContain('DELETE sessions/air');
 });

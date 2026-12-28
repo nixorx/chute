@@ -16,6 +16,8 @@ const cases: [number, RemoteKey][] = [
   [413, 'stop'],
   [412, 'rewind'],
   [417, 'fastForward'],
+  [33, 'channelUp'],
+  [34, 'channelDown'],
   [403, 'red'],
   [404, 'green'],
   [405, 'yellow'],
@@ -23,6 +25,11 @@ const cases: [number, RemoteKey][] = [
 ];
 
 describe('mapKey', () => {
+  it('also recognizes channel buttons without numeric key codes', () => {
+    expect(mapKey(new KeyboardEvent('keydown', { key: 'ChannelUp' }))).toBe('channelUp');
+    expect(mapKey(new KeyboardEvent('keydown', { key: 'ChannelDown' }))).toBe('channelDown');
+  });
+
   it.each(cases)('maps keyCode %i to %s', (keyCode, expected) => {
     expect(mapKey(new KeyboardEvent('keydown', { keyCode }))).toBe(expected);
   });

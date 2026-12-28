@@ -11,7 +11,11 @@ import {
   type BufferingAnswer,
   type BufferingView,
 } from './session/BufferingManager';
-import { PlaybackController } from './session/PlaybackController';
+import {
+  PlaybackController,
+  type ControllerDeps,
+  type PlaybackProtocol,
+} from './session/PlaybackController';
 import { SUBTITLE_DEFAULTS, type SubtitleDefaults } from './subtitleAuto';
 import type { InventoryItem } from './menus/trackMenus';
 import type {
@@ -61,7 +65,7 @@ export interface PlaybackSession {
   onSeeking(): void;
   onEnded(): void;
   onMediaError(failure: MediaFailure): void;
-  seekTo(sourceSeconds: number): Promise<void>;
+  seekTo(sourceSeconds: number | 'live'): Promise<void>;
   /** `kind` is what the viewer picked; see `PlaybackController.trackChange`. */
   trackChange(selected: SelectedTracks, kind: 'audio' | 'subtitle'): Promise<ReplanResult>;
   qualityChange(label: string): Promise<ReplanResult>;
@@ -85,12 +89,26 @@ export function usePlaybackSession(
   /** The profile's preferred quality and whether its settings are settled; default `auto`, settled. */
   profile: ProfileQuality = AUTO_PROFILE,
 ): PlaybackSession {
+  return useProtocolSession(contentId, intent, onEnded, profile, librarySession);
+}
+
+type ProtocolFactory = (deps: ControllerDeps) => PlaybackProtocol;
+const librarySession: ProtocolFactory = (deps) => new PlaybackController(deps);
+
+/** Shared React binding; each playback owner supplies its own protocol session factory. */
+export function useProtocolSession(
+  contentId: string,
+  intent: StartIntent | undefined,
+  onEnded: (() => void) | undefined,
+  profile: ProfileQuality,
+  createSession: ProtocolFactory,
+): PlaybackSession {
   const { client, baseUrl, session } = useSilo();
   const [state, setState] = useState<SessionState>({ kind: 'loading' });
   const [buffering, setBuffering] = useState<BufferingView>(NO_BUFFERING_VIEW);
   const [mediaError, setMediaError] = useState<MediaFailure | null>(null);
   const [serverNotice, setServerNotice] = useState<ServerNotice | null>(null);
-  const controller = useRef<PlaybackController | null>(null);
+  const controller = useRef<PlaybackProtocol | null>(null);
   const ended = useRef(onEnded);
   useEffect(() => {
     ended.current = onEnded;
@@ -124,7 +142,7 @@ export function usePlaybackSession(
   );
 
   useEffect(() => {
-    const created = new PlaybackController({
+    const created = createSession({
       client,
       baseUrl,
       session,
@@ -154,6 +172,7 @@ export function usePlaybackSession(
     session,
     contentId,
     intent?.kind,
+    createSession,
     profileQuality,
     subtitleDefaults,
     bandwidthCap,
@@ -192,7 +211,8 @@ export function usePlaybackSession(
     [],
   );
   const seekTo = useCallback(
-    (sourceSeconds: number) => controller.current?.seekTo(sourceSeconds) ?? Promise.resolve(),
+    (sourceSeconds: number | 'live') =>
+      controller.current?.seekTo(sourceSeconds) ?? Promise.resolve(),
     [],
   );
   const trackChange = useCallback(

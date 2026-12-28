@@ -7,6 +7,7 @@ import { getPlatform, setPlatformForTests, type KeyValueStore } from '../platfor
 import { BASE_URL, account } from '../test/apiFixtures';
 import { capability, profile, profileCollection } from '../test/flowFixtures';
 import { homeCapabilities } from '../test/homeFixtures';
+import { noTVEndpoint } from '../test/liveShellFixtures';
 import { ProfileLaunchPrefs } from '../features/profiles/launchPrefs';
 import { makeReport } from '../test/probeFixture';
 import { memoryStorage, renderApp, testDevice } from '../test/renderFlow';
@@ -166,6 +167,7 @@ describe('AppRoot routing', () => {
     prefs.setMode(BASE_URL, 'automatic');
     prefs.recordPick(BASE_URL, { id: 'p1', has_pin: false });
     server.use(
+      noTVEndpoint(),
       http.get(`${BASE_URL}/api/v2/profiles`, () =>
         json(profileCollection([profile({ id: 'p1' })])),
       ),

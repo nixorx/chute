@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, type ComponentProps } from 'react';
 import { FocusGroup, focusFromPointer, stackArrows, type FocusGroupProps } from '../../app/nav';
 import {
   CatalogRow,
@@ -10,6 +10,8 @@ import {
   useMeasures,
   useRowWindow,
 } from '../../ui/media';
+import { OnNowRow } from '../live/home/LiveRow';
+import type { LiveRow } from '../live/home/rows';
 
 const LAST_ROW_KEY = 'last-row';
 
@@ -25,9 +27,11 @@ export interface StackRow {
  * Where a page of rows stands: the row it scrolls to, how far down that row starts, and `stack` for
  * its `RowStack`. `memory` holds the last row and each row's card; it outlives the screen.
  */
-export function useRowStack(rows: readonly StackRow[], memory: FocusIndexMemory) {
+export function useRowStack(rows: readonly (StackRow | LiveRow)[], memory: FocusIndexMemory) {
   const { rowsHeight } = useMeasures();
-  const [activeRow, onActiveRow] = useActiveRow(rows, () => memory.get(LAST_ROW_KEY) ?? 0);
+  const [remembered, onActiveRow] = useActiveRow(rows, () => memory.get(LAST_ROW_KEY) ?? 0);
+  // The first On Now rows can arrive after the library. Start at the top until a row was visited.
+  const activeRow = memory.get(LAST_ROW_KEY) === undefined ? 0 : remembered;
   return {
     activeRow,
     offset: rowsHeight(rows.slice(0, activeRow).map((row) => row.shape)),
@@ -40,6 +44,7 @@ interface RowStackProps extends Pick<
   'focusKey' | 'className' | 'style' | 'onFocusWithin'
 > {
   stack: ReturnType<typeof useRowStack>['stack'];
+  live?: Pick<ComponentProps<typeof OnNowRow>, 'onLive' | 'onCardFocused'>;
   /** The first rows that keep their cards wherever the focus is. */
   keepFirst?: number;
   onOpen: (item: CatalogItem) => void;
@@ -58,6 +63,7 @@ interface RowStackProps extends Pick<
  */
 export function RowStack({
   stack: { rows, memory, activeRow, onActiveRow },
+  live,
   keepFirst = 0,
   onOpen,
   onPlay,
@@ -98,26 +104,34 @@ export function RowStack({
       preferredChildFocusKey={rows[activeRow] ? rowFocusKey(rows[activeRow].id) : undefined}
       onArrow={stackArrows(rows.map((row) => rowFocusKey(row.id)))}
     >
-      {rows.map((row, index) => (
-        <CatalogRow
-          key={row.id}
-          rowId={row.id}
-          title={row.title}
-          shape={row.shape}
-          items={row.items}
-          hasMore={row.hasMore}
-          memory={memory}
-          mounted={mountedRows.has(index) || index < keepFirst}
-          prefetchRow={index === mountedRows.above || index === mountedRows.below}
-          rowIndex={index}
-          onOpen={openCard}
-          onPlay={playCardKey}
-          onHoldCard={onHoldCard}
-          onExploreAll={exploreRow}
-          onRowFocused={rowFocused}
-          onCardFocused={onCardFocused}
-        />
-      ))}
+      {rows.map((row, index) => {
+        const shared = {
+          memory,
+          mounted: mountedRows.has(index) || index < keepFirst,
+          rowIndex: index,
+          onRowFocused: rowFocused,
+        };
+        if ('row' in row) {
+          return live ? <OnNowRow key={row.id} live={row} {...shared} {...live} /> : null;
+        }
+        return (
+          <CatalogRow
+            key={row.id}
+            rowId={row.id}
+            title={row.title}
+            shape={row.shape}
+            items={row.items}
+            hasMore={row.hasMore}
+            {...shared}
+            prefetchRow={index === mountedRows.above || index === mountedRows.below}
+            onOpen={openCard}
+            onPlay={playCardKey}
+            onHoldCard={onHoldCard}
+            onExploreAll={exploreRow}
+            onCardFocused={onCardFocused}
+          />
+        );
+      })}
     </FocusGroup>
   );
 }

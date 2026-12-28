@@ -144,7 +144,10 @@ export function useFavorite(onChanged: (channel: Channel) => void) {
     },
     onSuccess: (_, channel) => {
       onChanged(channel);
-      return cache.invalidateQueries({ queryKey: ['tv', 'listings', ...viewer] });
+      return Promise.all([
+        cache.invalidateQueries({ queryKey: ['tv', 'listings', ...viewer] }),
+        cache.invalidateQueries({ queryKey: ['tv', 'home', ...viewer] }),
+      ]);
     },
     onError: () => notify(t('live.guide.favoriteError')),
   });

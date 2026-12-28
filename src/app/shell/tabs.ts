@@ -7,7 +7,15 @@ import { WatchTonightMemory } from '../../features/watchTonight/watchTonightMemo
 import { FocusIndexMemory } from '../../ui/media/scroll';
 
 /** The places of the library: the tabs of the top bar, in their order. */
-export const TAB_IDS = ['home', 'movies', 'series', 'forYou', 'calendar', 'yourStuff'] as const;
+export const TAB_IDS = [
+  'home',
+  'movies',
+  'series',
+  'live',
+  'forYou',
+  'calendar',
+  'yourStuff',
+] as const;
 /** What the shell can show: one of the places, or the search behind the bar's magnifier. */
 export type TabId = (typeof TAB_IDS)[number] | 'search';
 
@@ -15,6 +23,7 @@ export const TAB_LABELS: Record<TabId, MessageKey> = {
   home: 'shell.tab.home',
   movies: 'shell.tab.movies',
   series: 'shell.tab.series',
+  live: 'shell.tab.live',
   forYou: 'shell.tab.forYou',
   calendar: 'shell.tab.calendar',
   yourStuff: 'shell.tab.yourStuff',

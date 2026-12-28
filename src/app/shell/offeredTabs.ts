@@ -8,11 +8,11 @@ import { TAB_IDS, type TabId } from './tabs';
  * Calendar, so each is asked for by a read of its own when the shell opens; only a 404 takes the
  * tab away. The page then opens from the cache.
  */
-export function useOfferedTabs(): readonly TabId[] {
+export function useOfferedTabs(live: boolean): readonly TabId[] {
   const forYou = useForYouOffered();
   const calendar = useCalendarOffered();
   return useMemo(() => {
-    const offered: Partial<Record<TabId, boolean>> = { forYou, calendar };
+    const offered: Partial<Record<TabId, boolean>> = { forYou, calendar, live };
     return TAB_IDS.filter((tab) => offered[tab] !== false);
-  }, [forYou, calendar]);
+  }, [forYou, calendar, live]);
 }

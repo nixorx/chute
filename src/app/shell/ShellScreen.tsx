@@ -6,6 +6,8 @@ import type { DetailTarget } from '../../features/detail/detailMemory';
 import { CalendarScreen } from '../../features/calendar/CalendarScreen';
 import { ForYouScreen } from '../../features/forYou/ForYouScreen';
 import { HomeScreen } from '../../features/home/HomeScreen';
+import { useTVCapabilities } from '../../features/live/capabilities';
+import { LiveGuide } from '../../features/live/guide/LiveGuide';
 import { keepAtOrigin } from '../../ui/media';
 import { LibraryScreen } from '../../features/library/LibraryScreen';
 import { ListsScreen } from '../../features/lists/ListsScreen';
@@ -22,6 +24,7 @@ import {
   doesFocusableExist,
   getCurrentFocusKey,
   isInside,
+  returnFocusTo,
   setFocus,
   useBackHandler,
   useNavigator,
@@ -89,7 +92,7 @@ function TabContent({
   onOpenPerson,
   onOpenBoxSet,
 }: {
-  tab: TabId;
+  tab: Exclude<TabId, 'live'>;
   memory: ShellMemory;
   onPlay: (item: CatalogItem, intent?: StartIntent, shuffle?: ShufflePlay) => void;
   onOpenDetail: (target: DetailTarget) => void;
@@ -180,6 +183,7 @@ export function ShellScreen({
   const branding = useBranding();
   const profiles = useProfiles();
   const signOut = useSignOut();
+  const tv = useTVCapabilities();
 
   // The tab that has the focus first; later changes of the selection must not move it.
   const [initialTab] = useState(memory.tab);
@@ -236,16 +240,18 @@ export function ShellScreen({
 
   // The server turned out to lack a tab's page: the tab goes, and what stood on it moves on. A shell
   // that opens without the tab leaves the focus to the screen, which has yet to place it.
-  const tabs = useOfferedTabs();
-  const [tabsAtFirst] = useState(tabs);
+  const tabs = useOfferedTabs(!!tv);
+  const previousTabs = useRef(tabs);
   useEffect(() => {
+    const removed = previousTabs.current.some((tab) => !tabs.includes(tab));
+    previousTabs.current = tabs;
     const shown = selectedRef.current;
     const gone = shown !== 'search' && !tabs.includes(shown);
     const focused = getCurrentFocusKey();
     const lost = !doesFocusableExist(focused) || (gone && isInside(focused, contentKey(shown)));
     if (gone) select('home');
-    if (tabs.length < tabsAtFirst.length && lost) void setFocus(tabKey(selectedRef.current));
-  }, [tabs, tabsAtFirst, select]);
+    if (removed && lost) returnFocusTo(tabKey(selectedRef.current));
+  }, [tabs, select]);
 
   useBackHandler(() => {
     if (offer) {
@@ -313,17 +319,21 @@ export function ShellScreen({
               }
               data-testid={`tab-${selected}`}
             >
-              <TabContent
-                tab={selected}
-                memory={memory}
-                onPlay={onPlay}
-                onOpenDetail={onOpenDetail}
-                onExploreSection={onExploreSection}
-                onWatchTonight={onWatchTonight}
-                onOpenCollection={onOpenCollection}
-                onOpenPerson={onOpenPerson}
-                onOpenBoxSet={onOpenBoxSet}
-              />
+              {selected === 'live' ? (
+                tv && <LiveGuide capabilities={tv} />
+              ) : (
+                <TabContent
+                  tab={selected}
+                  memory={memory}
+                  onPlay={onPlay}
+                  onOpenDetail={onOpenDetail}
+                  onExploreSection={onExploreSection}
+                  onOpenCollection={onOpenCollection}
+                  onOpenPerson={onOpenPerson}
+                  onOpenBoxSet={onOpenBoxSet}
+                  onWatchTonight={onWatchTonight}
+                />
+              )}
             </FocusGroup>
             {menu ? (
               <AvatarMenu
